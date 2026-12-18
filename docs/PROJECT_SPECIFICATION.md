@@ -27,6 +27,7 @@ P0 = required assessment MVP. P1 = selected product features that may be deferre
 | ID | Requirement |
 |---|---|
 | AUTH-01 | Secure owner setup, customer invite-based registration, login/logout and role-based authorization. No public owner-role selection. |
+| CAL-01 | Interactive monthly meal history calendar for customers and business owners, displaying date-wise orders, meal sessions, quantities, order statuses and daily billable amounts. |
 | CFG-01 | Owner configures business name, time zone, operating days, meal sessions, plate variants and base prices. |
 | MENU-01 | Create, edit and publish daily menus per date/session, copy a previous menu, support named fixed combinations and selectable dishes with plate variants. |
 | MENU-02 | Configurable automatic ordering deadlines, explicit manual open/close controls; only the current open session is orderable. |
@@ -84,6 +85,40 @@ Owner-created retrospective meal: customer acknowledges exact quantity and price
 - Payment records support partial amounts, cash and UPI/reference as appropriate. Verify once, reject invalid records, block overpayment under MVP rules. Pending amounts are visible but excluded from balance.
 - For a disputed order, customer supplies a reason. Owner resolves with rationale and a signed correction (e.g. -₹80 for an incorrect fulfilled plate) or rejects with rationale. Original order and bill lines remain visible. Corrections affect the outstanding balance once and must not make it negative without explicit support for credits/refunds (out of MVP).
 - No discounts, discretionary fees or silent deletions.
+
+### 4.4 Meal history calendar
+
+The application shall provide an interactive monthly calendar
+for reviewing historical meal orders.
+
+#### Customer calendar
+- Display the customer's individual meal history.
+- Navigate between months.
+- Select a date to view all orders for that day.
+- Display meal sessions, dishes, plate variants, quantities,
+  historical prices and order statuses.
+- Display the total billable amount for the selected day.
+- Visually distinguish fulfilled, pending and cancelled orders.
+- Provide a clear empty state for dates without orders.
+
+#### Business owner calendar
+- Display business-wide meal activity by date.
+- Filter the calendar by individual customer.
+- Select a date to view customer-wise order details.
+- Display total full/half or custom plate quantities,
+  fulfilled orders and billable amounts.
+
+#### Business rules
+- Use the existing orders collection as the source of truth.
+- Group orders by service date in the business timezone.
+- Only eligible fulfilled orders contribute to billable totals.
+- Cancelled and rejected orders remain visible in history
+  but do not contribute to billable amounts.
+- Display approved corrections separately and include them
+  in the net amount for the relevant meal.
+- Customers must only have access to their own records.
+- Calendar history must reflect historical order snapshots,
+  not current menu prices.
 
 ## 5. UI expectations
 

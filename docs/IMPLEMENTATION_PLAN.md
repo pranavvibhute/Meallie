@@ -77,6 +77,21 @@ Source of truth: [Product specification](PROJECT_SPECIFICATION.md), [Architectur
 - [ ] Walk through both user roles on desktop/mobile-sized viewport.
 **Acceptance:** configured owner and invited customer complete every core operation without database edits or external API clients.
 
+### Meal history calendar (CAL-01)
+
+- [ ] Implement monthly calendar aggregation API using
+      existing order records and approved adjustments.
+- [ ] Build reusable monthly calendar component with
+      month navigation and date selection.
+- [ ] Implement customer-specific meal history calendar.
+- [ ] Implement owner calendar with customer filtering.
+- [ ] Display date-wise order details, meal sessions,
+      quantities, historical prices and statuses.
+- [ ] Display accurate daily billable amounts.
+- [ ] Handle empty dates, loading and API errors.
+- [ ] Verify month boundaries, timezone handling,
+      cancelled orders and customer access restrictions.
+
 ## Milestone 7 — Final verification and submission
 
 ### Critical automated backend checks (Vitest + Supertest)

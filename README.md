@@ -23,6 +23,8 @@ Meallie centralizes meal orders, preparation summaries, consumption history, bil
 - View consolidated kitchen preparation quantities.
 - Generate itemized weekly/monthly bills, verify payments and resolve disputed records.
 - View operational dashboard and outstanding balances.
+- Review date-wise meal activity through an interactive
+  calendar with individual customer filtering.
 
 ### Customer
 
@@ -31,6 +33,8 @@ Meallie centralizes meal orders, preparation summaries, consumption history, bil
 - Review and acknowledge manually entered meals.
 - Track individual meal history, itemized bills and outstanding balances.
 - Submit partial payment records and dispute incorrect fulfilled orders.
+- View a monthly meal history calendar with daily order
+  details, meal sessions, quantities and billable amounts.
 
 ### Engineering goals
 

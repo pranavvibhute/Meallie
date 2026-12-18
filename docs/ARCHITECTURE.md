@@ -122,6 +122,7 @@ All routes other than health/login/customer registration require authentication.
 | GET, PATCH /orders/:id | Scoped read; authorized pre-cutoff edit |
 | POST /orders/:id/actions | Validated transition/acknowledgement/request decision |
 | GET /orders/preparation | Owner; date/session groups (register before :id) |
+| GET /orders/calendar?year=2026&month=12&customerId=optional | Owner: all customers or selected customer; customer: own orders only. Returns date-grouped order summaries for the requested month. |
 | GET /bills; GET /bills/:id | Scoped read |
 | POST /bills/generate | Owner; customer and eligible period |
 | GET /ledger | Customer own; owner can specify customer |
@@ -154,6 +155,22 @@ Unique indexes and atomic conditional updates are authoritative, not preflight c
 ## 7. UI and server state
 
 Owner shell: sidebar/dashboard on desktop, compact mobile navigation. Customer shell: mobile-first ordering with clear active session/cutoff, quantities, total and ledger. Shared tokens/branding but different layouts. TanStack Query keys scoped by user and filters, invalidate relevant queries after mutations, clear cache on logout. Never optimistic-update financial totals without server confirmation. Disable submit while pending; recover gracefully from 409 and refetch. Use server and client Zod validation, but server is authoritative.
+
+### Meal history calendar
+
+Implement a reusable responsive monthly calendar component
+for both owner and customer interfaces.
+
+- Monthly navigation and date selection.
+- Date cells show order counts and billable amounts.
+- Selected date opens a detailed order panel.
+- Owner interface includes a customer filter.
+- Use TanStack Query to retrieve and cache monthly data.
+- Fetch data for the entire selected month in one request,
+  rather than making separate API requests for each day.
+- Invalidate calendar queries after relevant order,
+  fulfilment or adjustment mutations.
+- Use accessible visual indicators for order statuses.
 
 ## 8. Verification
 
