@@ -1,7 +1,7 @@
 # Meallie — Project Specification
 
 **Tagline:** Every meal accounted for.  
-**Status:** v1.0 development baseline (planning; not yet implemented)  
+**Status:** v1.0 approved scope; P0 implemented in the working tree (verification and submission status in README)
 
 ## 1. Problem and proposed solution
 

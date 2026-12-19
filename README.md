@@ -4,7 +4,7 @@
 
 Meallie is a MERN meal ordering, operations and billing management application for home-based food businesses, tiffin providers, mess operators and small canteens.
 
-> Development status: project specification prepared; implementation and testing are pending. Features, commands and screenshots must be updated to reflect the actual repository before submission.
+> Development status: P0 workflows and the final integrity fixes are implemented in the working tree. Unit/API, isolated Atlas integration, frontend UI browser checks and clean-copy installation/build pass. The latest full Atlas browser workflow is blocked by DNS; implementation commits and candidate evidence remain pending. See the verification matrix and [submission readiness](docs/SUBMISSION_READINESS.md).
 
 ## Problem statement
 
@@ -12,7 +12,7 @@ Regular customers of a local home-food provider currently coordinate lunch and d
 
 Meallie centralizes meal orders, preparation summaries, consumption history, bills and payments so that food providers and customers use the same transaction records. It is designed for recurring business-customer relationships, not restaurant discovery or food delivery.
 
-## Intended MVP features
+## MVP features
 
 ### Business owner
 
@@ -52,12 +52,12 @@ Meallie centralizes meal orders, preparation summaries, consumption history, bil
 | Backend | Node.js, Express.js, JavaScript ES modules |
 | Database | MongoDB Atlas, Mongoose |
 | Authentication | JWT, bcrypt |
-| Testing | Vitest, Supertest, manual workflow verification |
+| Testing | Vitest, Supertest, Playwright (Chrome) |
 | Development | VS Code, Git, GitHub, CodeZero + Codex |
 
 ## Architecture
 
-Meallie uses a single-business modular monolith. The React client communicates with an Express REST API; feature services implement business rules and persist documents using Mongoose. All financial calculations and access checks are performed on the backend.
+Meallie uses a single-business modular monolith. The React client communicates with an Express REST API; feature routers and domain helpers implement business rules and persist documents using Mongoose. All financial calculations and access checks are performed on the backend.
 
 ```mermaid
 flowchart LR
@@ -65,12 +65,12 @@ flowchart LR
     C[Customer] --> F
     F -->|REST API / JSON| R[Express routes]
     R --> M[Auth and validation]
-    M --> S[Controllers and domain services]
+    M --> S[Feature handlers and domain helpers]
     S --> D[Mongoose]
     D --> DB[(MongoDB Atlas)]
 ```
 
-## Repository structure (planned)
+## Repository structure
 
 ```text
 meallie/
@@ -92,88 +92,138 @@ meallie/
 
 ## Local setup and running
 
-**Proposed setup; exact commands and scripts must be verified against the finished implementation.**
+Prerequisites are Node.js 24 (development machine uses 24.12.0 with npm 11.6.2), Git, and a MongoDB Atlas cluster. A compatible local MongoDB replica set also works. Use a database user scoped to the app database. Automated browser tests require installed Google Chrome and free ports 5174 and 3100. The test identity needs permissions for disposable meallie_<random>_test namespaces; use separate test credentials. All commands below also work on macOS/Linux by replacing npm.cmd with npm.
 
-Prerequisites: compatible Node.js LTS (record tested version here), npm, Git, MongoDB Atlas cluster and a database user with appropriate permissions.
+1. From the repository root, install dependencies for both apps from their lockfiles.
 
-1. Clone the public repository (insert actual URL once published), then open the project directory.
-2. Install dependencies in each application:
-
-```bash
-cd server
-npm install
-cd ../client
-npm install
-cd ..
+```powershell
+npm.cmd --prefix server ci
+npm.cmd --prefix client ci
 ```
 
-3. Copy each app's `.env.example` to `.env` when the examples exist. Set your own Atlas URI and secrets; do not commit environment files.
-
-Expected server configuration (confirm actual example):
+2. Copy `server/.env.example` to `server/.env` and fill in the private app database URI and a randomly generated signing secret of at least 32 characters. Keep private values in the ignored file. The other server settings have defaults.
 
 | Variable | Purpose |
 |---|---|
-| PORT | Express local port |
-| NODE_ENV | Runtime environment |
-| MONGODB_URI | MongoDB Atlas app database URI |
-| TEST_MONGODB_URI | Separate disposable integration-test database |
-| JWT_SECRET | Strong private signing secret |
-| JWT_EXPIRES_IN | Session expiry |
-| CLIENT_ORIGIN | Trusted frontend origin |
-| OWNER_EMAIL / OWNER_PASSWORD | Secure initial owner setup only |
-| BUSINESS_TIMEZONE | Initial business timezone |
+| `PORT` | Express port, defaults to `3000` |
+| `NODE_ENV` | Runtime environment, defaults to `development` |
+| `MONGODB_URI` | Required MongoDB connection URI selecting `meallie` |
+| `TEST_MONGODB_URI` | Required for database/browser integration tests. Explicit `_test` database URI template, distinct from the app database; suites allocate unique disposable names |
+| `JWT_SECRET` | Required private signing secret (at least 32 characters) |
+| `JWT_EXPIRES_IN` | Session lifetime, defaults to `8h` |
+| `CLIENT_ORIGIN` | Trusted frontend origin for cookie-authenticated writes, defaults to `http://localhost:5173` |
+| `BUSINESS_TIMEZONE` | Initial business timezone, defaults to `Asia/Kolkata` |
+| `OWNER_EMAIL` | Initial owner email (setup only) |
+| `OWNER_PASSWORD` | Initial owner password, at least 8 characters and at most 72 bytes (setup only) |
 
-Expected client configuration: `VITE_API_BASE_URL=/api/v1` using local Vite proxy. Use the actual documented environment variables.
+3. Configure the one-time owner credentials in the ignored server environment file, then initialize the business and owner account. If the owner already exists, this command refuses to create a second owner. Remove the setup credentials from the environment file after successful initialization.
 
-4. Run the owner bootstrap script (planned `npm run setup:owner` in server; replace if implementation uses another name). Never commit a live default password.
-
-5. Start server and client in separate terminals (planned scripts):
-
-```bash
-# Terminal 1
-cd server
-npm run dev
+```powershell
+npm.cmd --prefix server run setup-owner
 ```
 
-```bash
-# Terminal 2
-cd client
-npm run dev
+4. Start each app in its own terminal from the repository root.
+
+```powershell
+npm.cmd --prefix server run dev
 ```
 
-Open the URL printed by Vite (typically http://localhost:5173). Document actual server port, health URL, setup script and synthetic demo instructions after verifying locally.
+```powershell
+npm.cmd --prefix client run dev
+```
+
+Open `http://localhost:5173`. Vite proxies `/api` to `http://localhost:3000`. If you change the Express port, copy `client/.env.example` to `client/.env` and update `API_PROXY_TARGET`. The client defaults to `VITE_API_BASE_URL=/api/v1`. Check the connection through the Vite proxy.
+
+```powershell
+Invoke-RestMethod -Uri http://localhost:5173/api/v1/health
+```
 
 ## Demonstration
 
-Intended demo flow:
+Demo flow:
 
-1. Owner configures business and creates an invite.
-2. Customer registers, views today's menu and places an order.
+1. Sign in with the owner account, configure business, add meal sessions and plate variants, then create an invite from Customers.
+2. Create and publish today's menu with an ordering window that includes the current time. Register the customer in a separate browser profile using the invitation, then place an order.
 3. Owner confirms and fulfils it.
-4. Owner generates a bill for an eligible billing period.
+4. For immediate billing demonstration, create and publish a menu for a prior closed billing period, record a customer meal using Record meal, have the customer acknowledge it, and mark it fulfilled. Generate a bill from Billing & payments using a date within that closed period.
 5. Customer submits a partial payment and owner verifies it.
 6. Both views display consistent itemized records and outstanding amount.
-7. A disputed fulfilled meal can be reviewed and corrected without deleting the original record.
+7. The customer submits a dispute from My orders. The owner resolves it from Billing & payments, and both can review the original meal and correction in the meal calendar.
 
-**Screenshots/demo:** pending implementation. Add actual owner dashboard, customer menu, order management and bill/payment screenshots (or short demo video link) here. Use synthetic data and conceal secrets.
+Customer menu availability, dashboard activity and My orders refresh every 10 seconds while their pages are visible. They also refetch when opened or when the tab becomes visible again. To see this across separate sessions, keep a customer page open while the owner publishes or closes an eligible menu, confirms an order, or marks it fulfilled.
+
+### Screenshots
+
+The six workflow captures below were produced by the previously passing isolated end-to-end test using a synthetic business/customer. The latest full workflow screenshot refresh is blocked by Atlas DNS; these are retained with their original provenance.
+
+**Owner desktop**
+
+| Operations dashboard | Kitchen preparation |
+|---|---|
+| ![Owner dashboard](docs/screenshots/owner-dashboard.png) | ![Kitchen preparation](docs/screenshots/owner-preparation.png) |
+
+![Owner meal history calendar](docs/screenshots/owner-calendar.png)
+
+**Customer mobile**
+
+| Current menu | Itemized bill | Meal history calendar |
+|---|---|---|
+| ![Customer menu](docs/screenshots/customer-menu.png) | ![Customer bill](docs/screenshots/customer-bill.png) | ![Customer calendar](docs/screenshots/customer-calendar.png) |
+
+### Current UI review captures
+
+The following captures were refreshed on 19 December 2026 using synthetic intercepted API responses (frontend visual checks, not evidence of Atlas persistence). Both expanded dropdowns and the original-meal dispute panel were visually inspected.
+
+| Owner settings dropdown | Customer payment dropdown |
+|---|---|
+| ![Owner rounded select](docs/screenshots/owner-settings-dropdown.png) | ![Customer rounded select](docs/screenshots/customer-payment-dropdown.png) |
+
+![Owner original meal dispute review](docs/screenshots/owner-dispute-review.png)
 
 ## Testing
 
-Planned: automated backend unit and API integration tests, plus manual end-to-end checks. Key cases include duplicate orders, status transitions, historical pricing, role restrictions, duplicate bill generation, pending/verified partial payments and correction integrity.
+Run from the repository root. No test cleans application or demo data. TEST_MONGODB_URI must explicitly select a different database ending in _test; each database suite creates its own random meallie_<run>_test namespace and checks it is empty before permitting cleanup. Keep the application identity restricted to its own database and use a test identity with access to disposable namespaces. Run database/browser suites sequentially for easy diagnosis. No private environment file is copied into the clean-install check.
 
-Expected commands (verify exact scripts when implemented):
-
-```bash
-cd server
-npm test
+```powershell
+npm.cmd --prefix server run lint
+npm.cmd --prefix client run lint
+npm.cmd --prefix server run test:unit
+npm.cmd --prefix client test
+npm.cmd --prefix server run test:integration
+npm.cmd --prefix client run test:ui
+npm.cmd --prefix client run test:e2e
+npm.cmd --prefix client run build
+npm.cmd --prefix server run check:data
+git diff --check
 ```
 
-```bash
-cd client
-npm run build
+The read-only check:data command validates existing application records without saving, deleting or creating indexes. It prints only model counts and invalid field paths. Server test runs unit then integration suites. Frontend interaction tests and test:ui use synthetic intercepted responses; test:e2e additionally exercises actual APIs and isolated Atlas persistence in separate owner desktop/customer mobile contexts. Tests validate permissions, authoritative snapshots, acknowledgement, corrections, concurrency and rollback.
+
+### Latest verification - 19 December 2026
+
+| Command/check | Observed result |
+|---|---|
+| Client/server lint | Passed |
+| Client test | 20 tests, 3 files passed |
+| Server test:unit | 21 tests, 4 files passed |
+| Server test:integration | 10 tests, 3 files passed against isolated Atlas |
+| Client test:ui | 4 passed; owner/customer layouts, keyboard dropdowns, confirmation dialogs, original dispute meal, mobile overflow |
+| Client test:e2e | Four UI tests passed; full workflow failed before setup at Atlas querySrv ETIMEOUT. Network-enabled rerun was declined; latest full workflow remains unverified |
+| Client build | Passed; 589.85 kB JS / 183.79 kB gzip, existing nonblocking chunk-size warning |
+| Server check:data | Passed read-only audit: 13 existing records, zero validation errors. Network-enabled run was required |
+| Equivalent clean directory | Both npm ci --offline installs passed; all 20 client and 21 server unit/API tests plus production build passed without copied env/node_modules |
+| Submission review | Configured private values absent from candidate text files; environment/dependency/build/browser output correctly ignored; final whitespace check recorded in submission report |
+
+New Atlas regressions cover competing distinct publications/window edits; close/edit versus placement; failed-placement rollback; monthly/weekly monotonic finalization and late carry-forward; concurrent owner receipt replay, customer replay after verification and distinct same-amount receipts; full successive request decisions; stable scoped order/bill cursors. Existing integration assertions retain wrong-role/cross-customer rejection, historical prices, verified-only balances and injected financial rollback. Owner/customer balances matched after payments and late billing.
+
+To complete the blocked current end-to-end check, run the following locally with Atlas access and Chrome. It refreshes the six existing synthetic workflow screenshots only after reaching those screens:
+
+```powershell
+$env:MEALLIE_CAPTURE_SCREENSHOTS='1'
+npm.cmd --prefix client run test:e2e -- tests/e2e/workflow.spec.js
 ```
 
-**Actual test results:** not run. Replace this statement with the actual commands, test counts/results and known failures after implementation. Tests must use an isolated database, never the main database.
+Earlier full workflow acceptance passed before this correctness pass, demonstrating INR 130 outstanding after a INR 200 bill, INR 50 verified payment and INR 20 correction, with INR 200 separately unbilled. That historical result is not claimed as a pass for the latest full browser workflow.
 
 ## AI development experience — CodeZero
 
@@ -197,10 +247,12 @@ Add up to two additional actual activities if useful. Potential tasks: implement
 - P1 features such as PDF/CSV export, automated scheduled billing and capacity limits are optional and not claimed as implemented.
 - Local execution is the assessment target; public application deployment is not required.
 
-Update this section with actual implementation limitations before submission.
+- A cancelled or rejected order is terminal for that customer/date/session. Late eligible orders are included in a subsequent closed-period bill and marked as prior-period lines. Corrections cannot create credit or refund balances.
+- Billing periods are monthly or Monday–Sunday weekly, and only closed periods may be finalized. Prior outstanding is informational and never recharged.
+- Cookie sessions expire without server-side token revocation. No overnight meal windows. Orders now have stable cursor pagination and server-side filtering; bills accept optional cursor pagination. The full account ledger remains unbounded for authoritative totals. Menu/payment/dispute recent lists remain capped at 200; broader financial aggregation is deferred.
+- New bill periods must follow the latest finalized period; exact existing periods replay and late meals carry forward. Supplied payment UUIDs make retries safe; legacy API callers omitting idempotencyKey retain previous behavior. Form retry keys persist while the form is mounted, not across browser restarts.
+- The full current browser workflow needs the local rerun above. CodeZero evidence, independent author understanding and application commits/publication require human completion.
 
 ## Author
 
 Pranav D. Vibhute
-
-Software developer internship assessment — Frigga Cloud Labs.

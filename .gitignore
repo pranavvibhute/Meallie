@@ -1,0 +1,30 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.tmp
+*.temp
+*.swp
+*~
+.env
+.env.*
+!.env.example
+
+# Local credentials and application exports
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets/
+private-data/
+data-exports/
+mongo-dump/
+dump/
+
+# Browser test output
+client/test-results/
+client/playwright-report/
+
+# Local AI-extension workspace state
+.code0/
