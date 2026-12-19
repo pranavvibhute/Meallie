@@ -1,6 +1,6 @@
 # Meallie — Technical Architecture
 
-**Status:** implemented architecture, reviewed 19 December 2026. Current verification and remaining submission steps are in README.
+**Status:** implemented architecture, reviewed 19 December 2026. Test results are recorded in README.
 See [PROJECT_SPECIFICATION.md](PROJECT_SPECIFICATION.md) for authoritative scope.
 
 ## 1. Selected technology stack
@@ -11,14 +11,13 @@ See [PROJECT_SPECIFICATION.md](PROJECT_SPECIFICATION.md) for authoritative scope
 | Client | React, Vite, React Router |
 | UI | Tailwind CSS, shadcn/ui, Lucide React |
 | State and forms | TanStack Query; React Hook Form + Zod |
-| Charts | Recharts (only where useful; optional for simple metrics) |
 | API | Node.js, Express, REST/JSON |
 | Database | MongoDB Atlas, Mongoose |
 | Validation and authentication | Zod, JWT, bcrypt |
-| Tests | Vitest, Supertest, manual UI workflow checks |
+| Tests | Vitest, Supertest, Playwright (Chrome) |
 | Tooling | Git/GitHub, CodeZero with Codex |
 
-Use stable mutually compatible versions, pin via lockfiles and document Node version. Local execution required; public repository, not public hosting. Atlas URI supplied via environment. No unnecessary microservices, Redis, WebSockets or external payment APIs.
+The project runs locally on Node.js 24. Dependency versions are recorded in the client and server lockfiles. Database credentials are supplied through environment variables.
 
 ## 2. Modular monolith
 
@@ -48,14 +47,13 @@ flowchart LR
 
 ```text
 meallie/
-  AGENTS.md                 # future agent instructions
+  AGENTS.md                 # repository contributor instructions
   README.md
   .gitignore
   docs/
     PROJECT_SPECIFICATION.md
     ARCHITECTURE.md
     DATABASE_DESIGN.md
-    IMPLEMENTATION_PLAN.md
   client/
     package.json
     .env.example
@@ -103,7 +101,7 @@ meallie/
       integration/
 ```
 
-The three feature routers remain compact domain boundaries; no new infrastructure or empty layers were added. Larger service extraction remains a possible follow-up. JavaScript ES modules are used throughout.
+The backend uses three feature routers with shared validation, transaction and pagination helpers. JavaScript ES modules are used throughout.
 
 ### Frontend boundaries
 
@@ -117,7 +115,7 @@ The current UI uses rounded data rows and itemized lists on small screens. DataR
 
 ## 4. Implemented API outline
 
-All routes other than health/login/customer registration require authentication. Owner/customer-specific lists and actions use role AND ownership checks. Never trust customerId supplied by a customer.
+Health, login, registration and logout are available without an authenticated session. Other routes require authentication. Owner actions enforce role checks; customer reads and writes are scoped to the signed-in account.
 
 | Method and path (relative to /api/v1) | Access / purpose |
 |---|---|
@@ -149,13 +147,13 @@ All routes other than health/login/customer registration require authentication.
 | GET /dashboard | Role-specific stats |
 | GET /dashboard/activity | Daily status counts, current menus and scoped active orders. Reads operational data without opening a financial snapshot. |
 
-Response convention: success { data, meta? }; failure { error: { code, message, details? } }. Statuses: 200/201 success, 400 malformed input, 401 unauthorized session, 403 forbidden, 404 absent or inaccessible resource, 409 conflict/duplicate/invalid transition, 500 generic with requestId. Paginate histories; bounded page size, allowlisted filters, stable sort. Validate params/query/body and reject unexpected fields for writes. Do not expose stack traces or Mongo connection details.
+Response convention: success { data, meta? }; failure { error: { code, message, details? } }. Statuses: 200/201 success, 400 malformed input, 401 unauthorized session, 403 forbidden, 404 absent or inaccessible resource, 409 conflict/duplicate/invalid transition, 500 generic with requestId. History cursors use a stable sort and allowlisted filters. Write schemas reject unexpected fields. Error responses exclude stack traces and MongoDB connection details.
 
 ## 5. Security and configuration
 
-Authentication: JWT in HttpOnly cookie, SameSite=Lax, Secure when HTTPS; use short expiry and require login again rather than adding refresh token infrastructure. Cookie-authenticated writes must enforce allowed Origin/CSRF protection. Use Vite dev proxy /api to same-origin backend (or explicit credentialed CORS with one trusted origin and enforced Origin checks). Logout clears cookie; document that stateless tokens expire rather than being server-revoked. Hash passwords and invite secrets where appropriate; never return passwordHash/invite hash. Apply auth rate limiting, Helmet, JSON body limit. Do not allow arbitrary update operators or mass assignment. Confirm account active state on protected requests. Use owner setup script with controlled credentials; no default live credentials in Git.
+Authentication uses a JWT in an HttpOnly, SameSite=Lax cookie, with Secure enabled in production. Cookie-authenticated writes require the configured Origin. Logout clears the cookie; tokens expire without server-side revocation. Passwords and invite secrets are hashed and excluded from responses. Auth routes are rate-limited, Helmet sets security headers, and JSON bodies are limited to 32 KB. Protected requests reload the account and check its active flag. The owner setup script reads credentials from the environment.
 
-Server environment example:
+Server environment variables:
 - PORT, NODE_ENV
 - MONGODB_URI, TEST_MONGODB_URI (separate disposable DB)
 - JWT_SECRET, JWT_EXPIRES_IN
@@ -163,7 +161,7 @@ Server environment example:
 - OWNER_EMAIL, OWNER_PASSWORD (setup only; do not persist in logs)
 - BUSINESS_TIMEZONE (initial default Asia/Kolkata; setting authoritative after setup)
 
-Client may use VITE_API_BASE_URL=/api/v1; no secret in VITE_* variables. Keep .env untracked; commit .env.example with placeholders. Use Atlas least-privilege DB user and appropriate network allowlist. Never run tests against production/demo user DB.
+The client defaults to VITE_API_BASE_URL=/api/v1 and uses the Vite proxy for same-origin API requests. Private values belong in ignored environment files; .env.example contains configuration placeholders. Database tests use separate disposable namespaces.
 
 ## 6. Data integrity and concurrency
 
@@ -177,32 +175,29 @@ Financial operations keep the existing customer ledgerVersion guard. New finaliz
 
 PaymentForm creates a UUID per submitted receipt, retains it through failed retries of the same details, and resets after success. POST /payments accepts optional idempotencyKey for backward compatibility; supplied keys are unique per submitting user. The ledger transaction returns an existing receipt before balance checks, rejects changed payload reuse and allows a new key for a distinct identical cash receipt. Legacy callers omitting the key must adopt it to gain retry safety.
 
-Current changeRequest remains backward compatible; changeRequestHistory appends exact OPEN and decision snapshots, request IDs, actors, dates and reasons in the revision-aware update. Previously overwritten history cannot be recovered. Older still-present requests are captured on their next update; no synthetic past decisions are invented.
+Current changeRequest remains backward compatible; changeRequestHistory appends exact OPEN and decision snapshots, request IDs, actors, dates and reasons in the revision-aware update. Older requests are captured on their next update. History overwritten before the audit array was introduced cannot be recovered.
 
 All /api/v1 responses use Cache-Control: private, no-store. Unexpected failures log only a generated request ID, HTTP method, route template and allowlisted category. No error message, body, cookie, stack or query string is logged. Clients receive the same safe error plus a request ID.
 
 ## 7. UI and server state
 
-Owner shell: sidebar/dashboard on desktop, compact mobile navigation. Customer shell: mobile-first ordering with clear active session/cutoff, quantities, total and ledger. Shared tokens/branding but different layouts. TanStack Query keys use endpoint paths and filters; account changes clear cached data, invalidate relevant queries after mutations, clear cache on logout. Never optimistic-update financial totals without server confirmation. Disable submit while pending; recover gracefully from 409 and refetch. Use server and client Zod validation, but server is authoritative.
+The owner layout uses a desktop sidebar and compact mobile navigation. The customer layout prioritizes ordering, quantities, deadlines and account balances. Query keys contain endpoint paths and filters. Mutations invalidate cached queries; account changes clear the cache. Financial totals update from server responses, and submit controls are disabled during requests.
 
 The customer dashboard activity, current-menu and order queries poll every 10 seconds while visible and refetch on mount and focus. Dashboard activity and the menu page share the server's availability check, including the business-local service date, session activity, operating days and ordering windows. The dashboard shows unresolved placed and confirmed orders across service dates and counts only today's orders in its daily summary.
 
 ### Meal history calendar
 
-Implement a reusable responsive monthly calendar component
-for both owner and customer interfaces.
+Both interfaces use the same responsive monthly calendar.
 
 - Monthly navigation and date selection.
 - Date cells show order counts and billable amounts.
 - Selected date opens a detailed order panel.
 - Owner interface includes a customer filter.
-- Use TanStack Query to retrieve and cache monthly data.
-- Fetch data for the entire selected month in one request,
-  rather than making separate API requests for each day.
-- Invalidate calendar queries after relevant order,
-  fulfilment or adjustment mutations.
-- Use accessible visual indicators for order statuses.
+- TanStack Query retrieves and caches monthly data.
+- One request retrieves the selected month.
+- Order, fulfilment and adjustment mutations invalidate calendar queries.
+- Labels and status indicators identify order states.
 
 ## 8. Verification
 
-Unit: price snapshots, lifecycle, billing boundaries, balance calculations, correction rules. Integration: real isolated Atlas test DB or compatible local replica set, auth/roles, menu/orders, duplicate index, billing generation idempotence, competing payment verification, dispute resolution. Supertest imports app factory without opening port. Each database suite allocates a random meallie_<run>_test database from a guarded TEST_MONGODB_URI template. Main-name and suffix guards remain; empty checks run before cleanup permission. Distinct processes cannot clean each other's namespaces. A test identity needs access to these disposable namespaces; keep it separate from the narrowly scoped application identity. Manual: role-specific workflows, invalid input, responsive layouts and error states. Document commands and observed results, not hypothetical passes.
+Unit: price snapshots, lifecycle, billing boundaries, balance calculations, correction rules. Integration: real isolated Atlas test DB or compatible local replica set, auth/roles, menu/orders, duplicate index, billing generation idempotence, competing payment verification, dispute resolution. Supertest imports app factory without opening port. Each database suite allocates a random meallie_<run>_test database from a guarded TEST_MONGODB_URI template. Main-name and suffix guards remain; empty checks run before cleanup permission. Distinct processes cannot clean each other's namespaces. A test identity needs access to these disposable namespaces; keep it separate from the narrowly scoped application identity. Manual: role-specific workflows, invalid input, responsive layouts and error states. Commands and recorded results are in README.

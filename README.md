@@ -4,8 +4,6 @@
 
 Meallie is a MERN meal ordering, operations and billing management application for home-based food businesses, tiffin providers, mess operators and small canteens.
 
-> Development status: P0 workflows and the final integrity fixes are implemented in the working tree. Unit/API, isolated Atlas integration, frontend UI browser checks and clean-copy installation/build pass. The latest full Atlas browser workflow is blocked by DNS; implementation commits and candidate evidence remain pending. See the verification matrix and [submission readiness](docs/SUBMISSION_READINESS.md).
-
 ## Problem statement
 
 Regular customers of a local home-food provider currently coordinate lunch and dinner by phone, then record individual meal consumption in spreadsheets while the provider maintains handwritten accounts. Missing entries, incorrect counts and differences between these records lead to ambiguous monthly bills and time-consuming manual reconciliation.
@@ -36,7 +34,7 @@ Meallie centralizes meal orders, preparation summaries, consumption history, bil
 - View a monthly meal history calendar with daily order
   details, meal sessions, quantities and billable amounts.
 
-### Engineering goals
+### Data integrity
 
 - Role-based authorization and customer data isolation.
 - Database-enforced duplicate order prevention.
@@ -79,8 +77,7 @@ meallie/
 ├── docs/
 │   ├── PROJECT_SPECIFICATION.md
 │   ├── ARCHITECTURE.md
-│   ├── DATABASE_DESIGN.md
-│   └── IMPLEMENTATION_PLAN.md
+│   └── DATABASE_DESIGN.md
 ├── client/
 └── server/
 ```
@@ -88,7 +85,6 @@ meallie/
 - [Product specification](docs/PROJECT_SPECIFICATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Database design](docs/DATABASE_DESIGN.md)
-- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
 
 ## Local setup and running
 
@@ -154,7 +150,7 @@ Customer menu availability, dashboard activity and My orders refresh every 10 se
 
 ### Screenshots
 
-The six workflow captures below were produced by the previously passing isolated end-to-end test using a synthetic business/customer. The latest full workflow screenshot refresh is blocked by Atlas DNS; these are retained with their original provenance.
+The six workflow captures below were produced by an isolated end-to-end test using a synthetic business and customer.
 
 **Owner desktop**
 
@@ -208,50 +204,39 @@ The read-only check:data command validates existing application records without 
 | Server test:unit | 21 tests, 4 files passed |
 | Server test:integration | 10 tests, 3 files passed against isolated Atlas |
 | Client test:ui | 4 passed; owner/customer layouts, keyboard dropdowns, confirmation dialogs, original dispute meal, mobile overflow |
-| Client test:e2e | Four UI tests passed; full workflow failed before setup at Atlas querySrv ETIMEOUT. Network-enabled rerun was declined; latest full workflow remains unverified |
+| Client test:e2e | Four UI tests passed; the latest full workflow could not complete setup because of Atlas DNS querySrv ETIMEOUT |
 | Client build | Passed; 589.85 kB JS / 183.79 kB gzip, existing nonblocking chunk-size warning |
-| Server check:data | Passed read-only audit: 13 existing records, zero validation errors. Network-enabled run was required |
+| Server check:data | Passed read-only audit: 13 existing records, zero validation errors |
 | Equivalent clean directory | Both npm ci --offline installs passed; all 20 client and 21 server unit/API tests plus production build passed without copied env/node_modules |
-| Submission review | Configured private values absent from candidate text files; environment/dependency/build/browser output correctly ignored; final whitespace check recorded in submission report |
+| Repository checks | Configured private values absent from candidate text files; environment, dependency, build and browser output correctly ignored; Git whitespace check passed |
 
 New Atlas regressions cover competing distinct publications/window edits; close/edit versus placement; failed-placement rollback; monthly/weekly monotonic finalization and late carry-forward; concurrent owner receipt replay, customer replay after verification and distinct same-amount receipts; full successive request decisions; stable scoped order/bill cursors. Existing integration assertions retain wrong-role/cross-customer rejection, historical prices, verified-only balances and injected financial rollback. Owner/customer balances matched after payments and late billing.
 
-To complete the blocked current end-to-end check, run the following locally with Atlas access and Chrome. It refreshes the six existing synthetic workflow screenshots only after reaching those screens:
+An earlier full workflow run verified INR 130 outstanding after an INR 200 bill, INR 50 verified payment and INR 20 correction, with INR 200 separately unbilled. The table above records the latest verification results.
 
-```powershell
-$env:MEALLIE_CAPTURE_SCREENSHOTS='1'
-npm.cmd --prefix client run test:e2e -- tests/e2e/workflow.spec.js
-```
+## AI Development Experience — CodeZero
 
-Earlier full workflow acceptance passed before this correctness pass, demonstrating INR 130 outstanding after a INR 200 bill, INR 50 verified payment and INR 20 correction, with INR 200 separately unbilled. That historical result is not claimed as a pass for the latest full browser workflow.
-
-## AI development experience — CodeZero
-
-The assessment requires documenting 3–5 specific activities where the Frigga CodeZero VS Code extension helped during development. CodeZero is intended to be used with the Codex provider.
-
-**No completed activities are claimed yet.** Record the genuine tasks directly in this README after they occur; there is no separate AI usage file.
+During Meallie's development, I used the Frigga CodeZero VS Code extension with Codex as the AI provider for project initialization, debugging, UI refinement and verification.
 
 | Actual activity | How CodeZero helped | What I independently verified | Final outcome / evidence |
-|---|---|---|---|
-| Pending | Pending | Pending | Pending |
-| Pending | Pending | Pending | Pending |
-| Pending | Pending | Pending | Pending |
-
-Add up to two additional actual activities if useful. Potential tasks: implementation planning, menu/order API development, billing debugging, security review and automated test writing. Only report tasks performed through CodeZero and real verification results. Link actual commits/screenshots if available.
+| :--- | :--- | :--- | :--- |
+| Project initialization and MERN scaffolding | Established the React/Vite frontend, Express backend, MongoDB connection configuration, environment validation and initial testing infrastructure. | Manually installed frontend and backend dependencies through the local terminal after encountering sandbox network restrictions. Configured MongoDB Atlas and JWT environment variables. | Established the initial application foundation and development configuration. |
+| Menu availability and customer dashboard debugging | Investigated menu visibility, ordering deadlines and stale customer dashboard data. Implemented periodic data refresh, improved active-order filtering and added regression tests. | Identified that the original menu visibility issue resulted from testing an afternoon meal session at midnight rather than an application defect. | Preserved the original meal eligibility rules while improving customer-side data synchronization with a 10-second refresh interval. |
+| Dropdown styling and frontend UI review | Introduced a shared NativeSelect component to improve styling consistency across owner and customer interfaces while preserving keyboard interaction and form validation. | Manually inspected the dropdowns and identified that the expanded native browser popup still did not match Meallie's rounded design system. | Identified the limitation of native select styling and directed further frontend refinement. |
+| Git repository preparation | Assisted with reviewing repository changes, organizing source files, checking ignored files and creating meaningful Git commits. | Reviewed the actual commit history, tracked files and repository status to ensure the necessary application files were included without exposing credentials. | Prepared a structured, maintainable Git repository for public submission. |
 
 ## Scope and limitations
 
 - One independent food business per deployment; owner and customers only.
 - Pickup or on-premises consumption. No rider tracking, marketplace, online payment gateway or prepaid subscriptions.
 - Payments are recorded and verified within the application, not processed by a gateway.
-- P1 features such as PDF/CSV export, automated scheduled billing and capacity limits are optional and not claimed as implemented.
+- PDF/CSV export, automated scheduled billing and capacity limits are outside the implemented scope.
 - Local execution is the assessment target; public application deployment is not required.
 
 - A cancelled or rejected order is terminal for that customer/date/session. Late eligible orders are included in a subsequent closed-period bill and marked as prior-period lines. Corrections cannot create credit or refund balances.
 - Billing periods are monthly or Monday–Sunday weekly, and only closed periods may be finalized. Prior outstanding is informational and never recharged.
-- Cookie sessions expire without server-side token revocation. No overnight meal windows. Orders now have stable cursor pagination and server-side filtering; bills accept optional cursor pagination. The full account ledger remains unbounded for authoritative totals. Menu/payment/dispute recent lists remain capped at 200; broader financial aggregation is deferred.
+- Cookie sessions expire without server-side token revocation. No overnight meal windows. Orders have stable cursor pagination and server-side filtering; bills accept optional cursor pagination. The full account ledger reads all financial records for authoritative totals. Menu, payment and dispute lists show up to 200 recent records.
 - New bill periods must follow the latest finalized period; exact existing periods replay and late meals carry forward. Supplied payment UUIDs make retries safe; legacy API callers omitting idempotencyKey retain previous behavior. Form retry keys persist while the form is mounted, not across browser restarts.
-- The full current browser workflow needs the local rerun above. CodeZero evidence, independent author understanding and application commits/publication require human completion.
 
 ## Author
 

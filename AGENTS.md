@@ -11,11 +11,10 @@ Before changing code, inspect the existing repository and read:
 1. [Product specification](docs/PROJECT_SPECIFICATION.md): authoritative approved functionality and scope.
 2. [Architecture](docs/ARCHITECTURE.md): selected stack, structure, APIs and security conventions.
 3. [Database design](docs/DATABASE_DESIGN.md): collections, invariants and concurrency rules.
-4. [Implementation plan](docs/IMPLEMENTATION_PLAN.md): executable, ordered P0 tasks and acceptance checks.
 
-The implementation plan supersedes DEVELOPMENT_ROADMAP.md as the execution guide. Older roadmap timings are solely personal estimates; do not use them as implementation durations. CODE0_USAGE.md is not required; the human developer will record actual AI usage in README instead. Do not create these old documents or block because they are absent.
+The developer records actual CodeZero usage in README. Do not create separate roadmap or AI-usage documents.
 
-If documents diverge, prefer the latest explicit human instruction, then the product specification for scope, then the architecture/database design for implementation defaults and the implementation plan for ordering. Report material contradictions; resolve low-risk details using the simplest consistent choice and disclose them.
+If documents diverge, prefer the latest explicit human instruction, then the product specification for scope, then the architecture/database design for implementation defaults. Report material contradictions; resolve low-risk details using the simplest consistent choice and disclose them.
 
 ## Working method
 

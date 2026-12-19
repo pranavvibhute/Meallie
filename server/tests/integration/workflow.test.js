@@ -170,7 +170,6 @@ it('completes authorized manual meal, calendar, bill, payment and correction wor
   expect(competingResults.map(r => r.status).sort()).toEqual([200, 409]);
   expect(data(await get(customer, '/ledger').expect(200)).outstandingPaise).toBe(17000);
 
-  // A customer can place and edit an order during the active local window.
   const currentDate = new Date().toISOString().slice(0, 10);
   const liveMenu = data(await post(owner, '/menus', { ...menuBody, serviceDate: currentDate,
     opensAt: currentDate + 'T00:00:00Z', cutoffAt: currentDate + 'T23:59:59Z', closesAt: currentDate + 'T23:59:59.999Z' }).expect(201));

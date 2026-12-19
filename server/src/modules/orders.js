@@ -99,11 +99,10 @@ async function updateOrder(order, changes, req, session) {
   if (changes.changeRequest) {
     const request = changes.changeRequest;
     if (!request.requestId) request.requestId = randomUUID();
-    // Only customers create requests; an owner deciding a legacy request is
-    // its resolver, never its requester.
+    // Legacy requests belong to the customer, even when the owner resolves them.
     if (!request.requestedBy) request.requestedBy = order.customerId;
     push.changeRequestHistory = { ...request, recordedAt: new Date() };
-    // Older requests predate the audit array: capture their original proposal once.
+    // Preserve an existing request when starting its audit history.
     if (order.changeRequest && !(order.changeRequestHistory?.length)) {
       push.changeRequestHistory = { $each: [{ ...order.changeRequest.toObject(), recordedAt: new Date() }, push.changeRequestHistory] };
     }

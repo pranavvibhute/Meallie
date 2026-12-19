@@ -5,7 +5,7 @@ export function notFound(_request, _response, next) {
   next(new AppError(404, 'NOT_FOUND', 'The requested resource was not found.'));
 }
 
-// Express identifies error-handling middleware by its four arguments.
+// Keep all four parameters so Express recognizes this as error middleware.
 export function handleError(error, request, response, next) {
   if (response.headersSent) return next(error);
 
@@ -27,8 +27,7 @@ export function handleError(error, request, response, next) {
   if (error.status === 415) {
     return response.status(415).json({ error: { code: 'UNSUPPORTED_BODY', message: 'The request body encoding is unsupported.' } });
   }
-  // Whitelist diagnostics. Driver messages, stacks, bodies, query strings, IDs,
-  // cookies and headers may contain credentials or personal/payment details.
+  // Error messages and request contents can contain credentials or payment details.
   console.error(JSON.stringify({ event: 'request_failed', requestId: request.requestId,
     method: request.method, route: request.route?.path ?? 'unmatched',
     category: error.name === 'MongoServerError' ? 'database' : 'unexpected' }));

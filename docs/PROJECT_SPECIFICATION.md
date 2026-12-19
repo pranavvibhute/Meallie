@@ -1,9 +1,9 @@
 # Meallie — Project Specification
 
 **Tagline:** Every meal accounted for.  
-**Status:** v1.0 approved scope; P0 implemented in the working tree (verification and submission status in README)
+**Version:** 1.0. Implemented features and test results are documented in README.
 
-## 1. Problem and proposed solution
+## 1. Problem and solution
 
 A local home-food provider takes lunch and dinner orders by phone. Customers choose dishes and full or half plates, then independently record consumption in spreadsheets while the provider records quantities on paper. Forgotten entries, duplicate or incorrect counts and discrepancies at month-end lead to time-consuming, ambiguous bills. This is a genuine problem encountered by the project author and friends.
 
@@ -18,9 +18,9 @@ One deployment serves **one independent food business**. Any home-food business,
 | Owner | Configure business, invite/manage customers, publish menus, create orders for customers, confirm/fulfil orders, review changes and disputes, generate bills, record/verify payments, view business dashboard |
 | Customer | Join with invite code/link, view published current menu, place/edit own orders, view own meal history and bills, submit payment records, acknowledge manual records and raise disputes |
 
-## 3. Delivery priorities
+## 3. Feature scope
 
-P0 = required assessment MVP. P1 = selected product features that may be deferred until P0 is working and tested; do not silently represent them as implemented. Earlier user choices in the questionnaire remain the target; this prioritization reflects the request to avoid an overwhelming project.
+P0 identifies the core application workflows. The additional features listed below are outside the current implementation.
 
 ### P0: Core workflows
 
@@ -43,12 +43,12 @@ P0 = required assessment MVP. P1 = selected product features that may be deferre
 | DIS-01 | Customer disputes a specific fulfilled order; owner rejects or resolves it using auditable separate adjustment entries, never silently rewriting fulfilled order records. |
 | DASH-01 | Owner dashboard: order and preparation counts, customers, billed charges and outstanding amounts; customer dashboard: current menu, active order, history and balance. |
 
-### P1: Defer until core acceptance tests pass
+### Additional features outside the current implementation
 
 - Reusable named menu templates beyond copying a prior menu.
 - Scheduled automatic bill generation (manual generation with automatic computation is P0).
-- Session order capacity limit (if built, enforce atomically; define whether limit counts orders or plates—selected requirement is orders).
-- Owner proposes alternative meal, customer accepts/rejects; until built, reject/cancel or create an explicit approved modification.
+- Session order capacity limits.
+- Owner-proposed meal substitutions with customer approval.
 - Owner-controlled ordering restriction for unpaid balances.
 - PDF bill and CSV exports.
 - More detailed analytics.
@@ -73,7 +73,7 @@ Owner is bootstrapped securely (e.g. local seed/setup command with environment c
 6. After cutoff customer submits a modification/cancellation request; owner approves or rejects. Do not change billable quantities merely by submitting a request. If resulting price changes, customer must explicitly agree.
 7. Owner marks confirmed order FULFILLED once delivered at pickup/on-site. Terminal order history cannot be edited/deleted.
 
-States: PLACED, CONFIRMED, FULFILLED, REJECTED, CANCELLED. Allowed transitions: PLACED → CONFIRMED / REJECTED / CANCELLED; CONFIRMED → FULFILLED / CANCELLED / PLACED (manual reconfirmation on edit). Terminal records remain terminal. A cancelled/rejected order can be reactivated only by explicitly opening a new revision on the same unique record before cutoff with auditable history; simpler MVP may disallow reordering after cancellation and disclose this limitation. Owner corrections after fulfilment use disputes/adjustments only.
+States: PLACED, CONFIRMED, FULFILLED, REJECTED, CANCELLED. Allowed transitions: PLACED → CONFIRMED / REJECTED / CANCELLED; CONFIRMED → FULFILLED / CANCELLED / PLACED (manual reconfirmation on edit). Terminal records remain terminal. Cancelled and rejected orders cannot be reordered for the same customer, date and session. Owner corrections after fulfilment use disputes/adjustments only.
 
 Owner-created retrospective meal: customer acknowledges exact quantity and price; if rejected it stays nonbillable. Once acknowledged, the owner may mark fulfilled (including a past service date). Do not bypass this gate through an owner-only status change.
 
@@ -122,7 +122,7 @@ for reviewing historical meal orders.
 
 ## 5. UI expectations
 
-Shared Meallie identity with role-specific experiences: owner gets a practical desktop/tablet operations dashboard; customer gets a friendly mobile-first ordering and clear ledger. Both responsive. Accessible labels, readable contrast, keyboard/focus behavior, loaders, error/empty states and confirmation for irreversible actions. Suggested warm cream, forest green and terracotta; exact styling is flexible.
+Shared Meallie identity with role-specific experiences: owner gets a practical desktop/tablet operations dashboard; customer gets a friendly mobile-first ordering and clear ledger. Both responsive. Accessible labels, readable contrast, keyboard/focus behavior, loaders, error/empty states and confirmation for irreversible actions. The interface uses warm cream, forest green and terracotta.
 
 Owner: dashboard, settings, menu editor, orders/preparation, customers, billing/payments/disputes.
 Customer: menu, current order, meal history, bills/payments, dispute actions. Show current *unbilled* fulfilled amount separately from finalized outstanding.
@@ -137,6 +137,6 @@ Customer: menu, current order, meal history, bills/payments, dispute actions. Sh
 - Automated tests cover critical API and calculation rules; manual checklist covers both roles.
 - Public GitHub repo: setup, architecture, screenshots/demo, known limitations and 3–5 actual CodeZero activities including independent verification.
 
-## 7. Open implementation decisions
+## 7. Implementation choices
 
-The architecture/schema docs propose specific implementation defaults (e.g. timezone convention, JWT cookies, billing period anchors, correction constraints). They are engineering recommendations, not additional user-approved functionality. CodeZero should flag meaningful tradeoffs before implementation; keep scope fixed. Do not claim any functionality is built until verifiably implemented.
+Authentication uses HttpOnly JWT cookies. Service dates follow the business timezone; stored timestamps use UTC. Weekly billing runs Monday through Sunday, and monthly billing follows calendar months. Corrections reduce existing charges without introducing credit or refund balances. ARCHITECTURE.md and DATABASE_DESIGN.md describe the implementation.
