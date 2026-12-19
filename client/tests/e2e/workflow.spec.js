@@ -147,7 +147,6 @@ test('owner desktop and customer mobile complete the shared meal and billing wor
     await liveOrder.getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect(liveOrder.getByText('Confirmed', { exact: true })).toBeVisible();
     await expect(activeOrders.getByText('Confirmed', { exact: true })).toBeVisible({ timeout: 15_000 });
-    // A customer can request a quantity change after explicit closure.
     await customer.getByRole('link', { name: 'Today’s menu' }).click();
     await expect(customer.getByText('Rice and dal · Full', { exact: true })).toBeVisible();
     await open(owner, '/menus');

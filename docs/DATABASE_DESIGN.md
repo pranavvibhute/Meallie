@@ -1,7 +1,7 @@
 # Meallie — Database Design
 
 **Status:** implemented MongoDB Atlas + Mongoose contract, updated 19 December 2026.
-See PROJECT_SPECIFICATION.md and ARCHITECTURE.md. Names below are logical collection names; map consistently in Mongoose.
+See PROJECT_SPECIFICATION.md and ARCHITECTURE.md. The sections below describe the Mongoose models in server/src/modules/models.js.
 
 ## 1. Collections and relationships
 
@@ -76,7 +76,7 @@ Singleton businessSettings governs sessions, variants and cycles. One business p
 - state FINALIZED; no draft flow needed in P0. Bill line totals immutable.
 - Unique (customerId, periodStart, periodEndExclusive); index customerId, periodStart.
 - Finalized bill due = original charge total + approved linked corrections − verified linked payments. Account due = sum finalized bill dues. Expose any unbilled fulfilled charges separately.
-- A period bill can be generated only once and after period end (or explicitly defined owner closure). For late acknowledged orders after finalization, include in the next eligible bill as separately labeled prior-period service lines, without changing original order date. New periods must start at or after the latest finalized end, even when an earlier nonoverlapping period has never been billed. Exact existing-period requests replay before the chronology check. Both weekly and monthly regressions verify late routing. Never silently drop late records.
+- A bill can be generated only after its period ends. Repeated requests for an existing period return the original bill. For late acknowledged orders after finalization, include in the next eligible bill as separately labeled prior-period service lines, without changing original order date. New periods must start at or after the latest finalized end, even when an earlier nonoverlapping period has never been billed. Exact existing-period requests replay before the chronology check. Both weekly and monthly regressions verify late routing. Never silently drop late records.
 
 ### payments
 - customerId, billId (required for allocation), amountPaise positive, method CASH/UPI, reference optional (required for UPI), submittedById, paidAt, recordedAt.
@@ -110,15 +110,15 @@ Example: previous bill ₹600, verified payment ₹400 → ₹200 outstanding. C
 - User registration: unique normalized email; handle duplicate-key race as 409.
 - Schedule: increment Business.scheduleVersion before transactional overlap validation and menu transition/window writes. Settings/session/variant changes and order creation acquire the same guard. Guarded availability/price validation is the acceptance point; order insert and guard commit together.
 - Order placement: unique compound index; return existing order or conflict on retry, never insert another. Edits compare revision/status; validated status changes use conditional updates.
-- Bill generation: normalize period based on billing schedule, disallow overlap and concurrent generation for same customer. Start Mongo transaction, increment customer's ledgerVersion to serialize financial writes, check existing bill/period and monotonic finalization, select eligible orders with serviceDate before end (include labeled late eligible records), create bill snapshot, conditionally assign each order/adjustment once, verify affected counts, commit. Zero eligible charges: return explicit no-bill result or existing bill; document chosen behavior. Return existing same-period bill on idempotent repeat. Handle transaction retries and duplicate keys safely.
+- Bill generation: normalize period based on billing schedule, disallow overlap and concurrent generation for same customer. Start Mongo transaction, increment customer's ledgerVersion to serialize financial writes, check existing bill/period and monotonic finalization, select eligible orders with serviceDate before end (include labeled late eligible records), create bill snapshot, conditionally assign each order/adjustment once, verify affected counts, commit. An existing period returns its original bill; a new period with no eligible meals returns 409. Return existing same-period bill on idempotent repeat. Handle transaction retries and duplicate keys safely.
 - Verify payment: transaction increments ledgerVersion first, rereads bill/payment/adjustments, checks pending state and available outstanding, transitions once; owner-recorded path uses same guard. Reject overpayment/second verification.
 - Approve correction: same ledger serialization guard; validate order/bill and prior adjustments, compute resulting balance, conditionally transition OPEN to APPROVED, attach bill link if billed. No cross-customer references.
-- All operations that modify charge eligibility or linkages and can race with billing (e.g. retrospective acknowledgement/fulfilment) should coordinate via the same guard or use conditional transactional updates and a documented late-order policy.
-- When using Mongo transactions, confirm supported topology and test with parallel requests; ensure relevant indexes exist before serving requests. Use bounded retry for transient conflicts.
+- Acknowledgement and fulfilment actions use the customer ledger guard, coordinating eligibility changes with bill generation.
+- Startup checks the MongoDB topology for transaction support and initializes model indexes before accepting requests.
 
 ## 5. Index and query verification
 
-Test unique constraints against actual MongoDB, not only schema-level validation. Inspect duplicate conflicts; ensure customer reads always scoped by authenticated ID. Use date/session indexes for menu and kitchen summaries, customer/date indexes for histories, payment/bill indexes for balances. Use aggregation or bounded service queries; never compute authoritative balances from frontend state. No passwords, invite secrets, payment references or real customer identities in sample seed or screenshots.
+The isolated integration suite tests unique indexes, customer ownership, concurrent writes and rollback against MongoDB. Queries use date/session and customer/billing indexes. Financial totals are calculated on the server. Test fixtures and screenshots use synthetic records.
 
 ## 6. Validation compatibility and operational limits
 
@@ -126,4 +126,4 @@ Typed item/menu/variant/history/bill-line subdocuments replace Mixed. Enums reje
 
 No data migration or deletion is required. New audit/idempotency/guard fields are optional or defaulted for existing valid records. Run npm --prefix server run check:data for a read-only, no-index-creation audit before applying schemas to another database. The local audit checked 13 existing records with zero validation errors on 19 December 2026. No persisted bill/payment/adjustment existed in that database; those shapes were exercised in isolated integration tests.
 
-Order pages use descending (serviceDate, createdAt, _id) cursors; optional bill pages use (periodStart, _id). Old data-array contracts remain. Account ledger calculations still read full financial histories to preserve authoritative totals. Payment/adjustment lists remain capped at 200, and broader aggregation/pagination is deferred. Schemas and indexes in server/src/modules/models.js are authoritative for implemented fields.
+Order pages use descending (serviceDate, createdAt, _id) cursors; optional bill pages use (periodStart, _id). Old data-array contracts remain. Account ledger calculations still read full financial histories to preserve authoritative totals. Payment and adjustment lists return up to 200 recent records. Schemas and indexes in server/src/modules/models.js are authoritative for implemented fields.

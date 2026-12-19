@@ -13,7 +13,6 @@ export const useSaveOrder = id => useApiMutation(body => ({
   path: id ? '/orders/' + id : '/orders', method: id ? 'PATCH' : 'POST', body,
 }));
 
-// Order actions and disputes share the card's pending/error state.
 export const useOrderAction = id => useApiMutation(({ dispute, ...body }) => dispute
   ? { path: '/adjustments', body: { orderId: id, reason: body.reason } }
   : { path: '/orders/' + id + '/actions', body });

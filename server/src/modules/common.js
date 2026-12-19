@@ -35,8 +35,7 @@ export async function transaction(customerId, work) {
   });
 }
 
-// A single business schedule coordinates publication, edits, closure and order
-// acceptance. MongoDB retries write conflicts using a fresh transaction snapshot.
+// The shared write forces competing schedule transactions to retry before validation.
 export async function scheduleTransaction(work) {
   return mongoose.connection.transaction(async session => {
     const business = await Business.findOneAndUpdate({}, { $inc: { scheduleVersion: 1 } }, { session, returnDocument: 'after' });
